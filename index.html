@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D → 3D & Produktsumme → Rotationsintegral</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #090e1a;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    .font-mono-math {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type="range"].slider-2d3d::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #a855f7;
+      border: 2px solid #f3e8ff;
+      margin-top: -7px;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.75);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].slider-integral::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #e0f2fe;
+      margin-top: -7px;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].slider-sub::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #94a3b8;
+      margin-top: -4.5px;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.14);
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:h-screen lg:overflow-hidden select-none">
+
+  <!-- Kopfbereich -->
+  <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 z-20 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 via-sky-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-sky-500/20">
+        <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">
+          Vom Rechteckstreifen zum Rotationsintegral
+        </h1>
+        <p class="text-[11px] text-slate-400 hidden sm:block">
+          Interaktive 3D-Visualisierung: 2D → 3D Rotation &amp; Produktsumme → Grenzwertintegral
+        </p>
+      </div>
+    </div>
+
+    <!-- Schnell-Zustände (Presets) -->
+    <div class="flex items-center gap-1.5 bg-slate-950/90 p-1 rounded-xl border border-slate-800 text-xs">
+      <button onclick="applyQuickState('2d-sum')" id="preset-2d-sum" class="px-2.5 py-1 rounded-lg font-medium transition cursor-pointer text-slate-300 hover:bg-slate-800">
+        1. 2D-Rechtecke (0°)
+      </button>
+      <button onclick="applyQuickState('3d-sum')" id="preset-3d-sum" class="px-2.5 py-1 rounded-lg font-medium transition cursor-pointer bg-purple-500/20 text-purple-300 border border-purple-500/40">
+        2. 3D-Scheiben (360°)
+      </button>
+      <button onclick="applyQuickState('3d-integral')" id="preset-3d-integral" class="px-2.5 py-1 rounded-lg font-medium transition cursor-pointer text-slate-300 hover:bg-slate-800">
+        3. Integral (n → ∞)
+      </button>
+    </div>
+  </header>
+
+  <!-- Hauptbereich: Links 3D-Szene + Formeln, Rechts die 2 Hauptschieberegler & Optionen -->
+  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- Linke Spalte: 3D-Canvas + Live-Formelanzeige -->
+    <div class="flex-1 flex flex-col min-h-[54vh] lg:min-h-0 relative bg-gradient-to-b from-[#0b1326] to-[#070b14]">
+      
+      <!-- 3D-Canvas Container -->
+      <div id="canvas-wrapper" class="relative flex-1 w-full h-full min-h-[330px] cursor-grab active:cursor-grabbing">
+        <canvas id="three-canvas" class="w-full h-full block"></canvas>
+
+        <!-- Status-Box oben links -->
+        <div class="absolute top-3 left-3 glass-panel rounded-xl p-3 max-w-xs pointer-events-none shadow-xl">
+          <div class="flex items-center gap-2 mb-1">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+            <span id="status-badge" class="text-xs font-bold uppercase tracking-wider text-purple-300">
+              3D-Produktsumme (φ = 360°, n = 8)
+            </span>
+          </div>
+          <p id="status-desc" class="text-xs text-slate-300 leading-relaxed">
+            Jedes 2D-Rechteck der Breite Δx und Höhe f(xᵢ) bildet nach 360°-Drehung eine Zylinderscheibe mit Volumen π·[f(xᵢ)]²·Δx.
+          </p>
+        </div>
+
+        <!-- Kamera-Presets oben rechts -->
+        <div class="absolute top-3 right-3 flex flex-wrap justify-end gap-1.5">
+          <button id="btn-cam-2d" class="glass-panel hover:bg-slate-800 text-slate-200 px-2.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer shadow">
+            2D-Front (x-y)
+          </button>
+          <button id="btn-cam-3d" class="glass-panel hover:bg-slate-800 text-sky-300 px-2.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer shadow">
+            3D-Ansicht
+          </button>
+          <button id="btn-cam-reset" title="Kamera zurücksetzen" class="glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer shadow">
+            Reset
+          </button>
+        </div>
+
+        <!-- Projizierte 3D-Achsen- und Kurvenbeschriftungen -->
+        <div id="label-x" class="absolute text-xs font-bold text-sky-300 pointer-events-none drop-shadow">x</div>
+        <div id="label-y" class="absolute text-xs font-bold text-slate-200 pointer-events-none drop-shadow">y</div>
+        <div id="label-z" class="absolute text-xs font-bold text-slate-200 pointer-events-none drop-shadow">z</div>
+        <div id="label-a" class="absolute text-xs font-mono-math font-semibold text-sky-300 bg-slate-950/75 px-1 rounded pointer-events-none">a</div>
+        <div id="label-b" class="absolute text-xs font-mono-math font-semibold text-sky-300 bg-slate-950/75 px-1 rounded pointer-events-none">b</div>
+        <div id="label-fx" class="absolute text-xs font-mono-math font-semibold text-cyan-300 bg-slate-950/80 px-1.5 py-0.5 rounded border border-cyan-500/30 pointer-events-none">y = f(x)</div>
+      </div>
+    </div>
+
+    <!-- Rechte Seitenleiste: Fokus auf die 2 Haupt-Schieberegler & Funktionseingabe -->
+    <aside class="w-full lg:w-[410px] bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 p-4 overflow-y-auto flex flex-col gap-4 shrink-0">
+      
+      <!-- HAUPTSCHIEBEREGLER 1: 2D -> 3D (Rotation um x-Achse) -->
+      <div class="bg-gradient-to-br from-purple-950/40 via-slate-950/90 to-slate-950/90 border border-purple-500/40 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div>
+            <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 mb-1">
+              Schieberegler 1 · Dimension
+            </span>
+            <h2 class="text-sm font-bold text-white">
+              Übergang von 2D auf 3D
+            </h2>
+            <p class="text-[11px] text-slate-400">
+              Drehung der Produktsumme um die x-Achse
+            </p>
+          </div>
+          <span id="badge-angle" class="font-mono-math text-sm font-bold px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-200 border border-purple-500/40 shrink-0">
+            360°
+          </span>
+        </div>
+
+        <input id="slider-2d3d" type="range" min="0" max="360" step="1" value="360" class="w-full slider-2d3d my-2" />
+        <div class="flex justify-between text-[11px] font-mono-math text-slate-400 mb-3">
+          <span>0° (2D-Fläche)</span>
+          <span>180° (Halbkörper)</span>
+          <span>360° (Vollkörper)</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button type="button" id="btn-play-2d3d" class="bg-purple-600 hover:bg-purple-500 text-white font-medium py-1.5 px-2.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shadow">
+            <span id="icon-2d3d">▶</span>
+            <span id="text-2d3d">2D → 3D Rotation abspielen</span>
+          </button>
+          <button type="button" id="btn-toggle-2d3d-snap" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium py-1.5 px-2.5 rounded-xl border border-slate-700 transition cursor-pointer">
+            0° ↔ 360° umschalten
+          </button>
+        </div>
+      </div>
+
+      <!-- HAUPTSCHIEBEREGLER 2: Produktsumme -> Integral (Verfeinerung n -> ∞) -->
+      <div class="bg-gradient-to-br from-sky-950/40 via-slate-950/90 to-slate-950/90 border border-sky-500/40 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div>
+            <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 mb-1">
+              Schieberegler 2 · Grenzwert
+            </span>
+            <h2 class="text-sm font-bold text-white">
+              Produktsumme zu Integral
+            </h2>
+            <p class="text-[11px] text-slate-400">
+              Verfeinerung der Zerlegung (Δx → dx)
+            </p>
+          </div>
+          <span id="badge-n" class="font-mono-math text-sm font-bold px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200 border border-sky-500/40 shrink-0">
+            n = 8
+          </span>
+        </div>
+
+        <input id="slider-integral" type="range" min="3" max="121" step="1" value="8" class="w-full slider-integral my-2" />
+        <div class="flex justify-between text-[11px] font-mono-math text-slate-400 mb-3">
+          <span>n = 3 (Grob)</span>
+          <span>n = 60 (Fein)</span>
+          <span class="text-emerald-400 font-semibold">n → ∞ (Integral)</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button type="button" id="btn-play-integral" class="bg-sky-600 hover:bg-sky-500 text-white font-medium py-1.5 px-2.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shadow">
+            <span id="icon-integral">▶</span>
+            <span id="text-integral">Verfeinerung (n → ∞) starten</span>
+          </button>
+          <button type="button" id="btn-reset-n" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium py-1.5 px-2.5 rounded-xl border border-slate-700 transition cursor-pointer">
+            Auf n = 6 zurücksetzen
+          </button>
+        </div>
+      </div>
+
+      <!-- Eingabefenster für den Graphen von f(x), Intervall & Stützstelle -->
+      <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Graph f(x) &amp; Grenzen
+          </h3>
+          <span class="text-[10px] font-mono-math text-slate-500">z.B. 0.2*x^2 + 0.8</span>
+        </div>
+
+        <!-- Freies Eingabefenster für f(x) -->
+        <div>
+          <div class="flex items-center bg-slate-900 border border-slate-700 focus-within:border-sky-500 rounded-xl overflow-hidden transition">
+            <span class="px-3 py-2 text-xs font-mono-math font-semibold text-sky-400 bg-slate-800/70 border-r border-slate-700 select-none">
+              f(x) =
+            </span>
+            <input
+              id="input-func"
+              type="text"
+              value="1.4 + 0.45*sin(1.4*x)"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="z.B. sin(x) + 1.5"
+              class="w-full bg-transparent text-slate-100 font-mono-math text-xs px-3 py-2 focus:outline-none"
+            />
+          </div>
+          <!-- Fehlermeldung / Hinweis bei ungültiger Eingabe -->
+          <p id="func-error" class="hidden mt-1.5 text-[11px] text-rose-400 bg-rose-950/50 border border-rose-500/30 rounded-lg px-2.5 py-1"></p>
+        </div>
+
+        <!-- Schnellauswahl-Buttons für Beispiel-Funktionen -->
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-expr="1.4 + 0.45*sin(1.4*x)" class="preset-func-btn text-[11px] font-mono-math px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer">
+            1.4+0.45·sin(1.4x)
+          </button>
+          <button type="button" data-expr="0.2*x^2 + 0.8" class="preset-func-btn text-[11px] font-mono-math px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer">
+            0.2x² + 0.8
+          </button>
+          <button type="button" data-expr="sqrt(x) + 0.5" class="preset-func-btn text-[11px] font-mono-math px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer">
+            √x + 0.5
+          </button>
+          <button type="button" data-expr="e^(-0.25*x) + 0.7" class="preset-func-btn text-[11px] font-mono-math px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer">
+            e^(-0.25x) + 0.7
+          </button>
+          <button type="button" data-expr="0.5*x + 0.4" class="preset-func-btn text-[11px] font-mono-math px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition cursor-pointer">
+            0.5x + 0.4
+          </button>
+        </div>
+
+        <!-- Integrationsgrenzen a und b (Schieberegler + Zahleneingabe) -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <div class="flex justify-between items-center text-xs mb-1">
+              <label for="num-a" class="text-slate-400">Untergrenze a</label>
+              <input id="num-a" type="number" step="0.1" min="-5" max="10" value="0.5" class="w-16 text-right font-mono-math text-xs bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 focus:outline-none focus:border-sky-500" />
+            </div>
+            <input id="slider-a" type="range" min="0" max="3.5" step="0.1" value="0.5" class="w-full slider-sub" />
+          </div>
+          <div>
+            <div class="flex justify-between items-center text-xs mb-1">
+              <label for="num-b" class="text-slate-400">Obergrenze b</label>
+              <input id="num-b" type="number" step="0.1" min="-4" max="12" value="4.5" class="w-16 text-right font-mono-math text-xs bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-sky-300 focus:outline-none focus:border-sky-500" />
+            </div>
+            <input id="slider-b" type="range" min="1.0" max="6.0" step="0.1" value="4.5" class="w-full slider-sub" />
+          </div>
+        </div>
+
+        <!-- Stützstelle -->
+        <div>
+          <span class="block text-xs text-slate-400 mb-1.5">Stützstelle xᵢ für Rechteckhöhe / Zylinderradius</span>
+          <div class="grid grid-cols-3 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs">
+            <button type="button" data-method="left" class="method-btn py-1.5 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">
+              Links (xᵢ₋₁)
+            </button>
+            <button type="button" data-method="mid" class="method-btn py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-medium border border-sky-500/40 transition cursor-pointer">
+              Mitte (x̄ᵢ)
+            </button>
+            <button type="button" data-method="right" class="method-btn py-1.5 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">
+              Rechts (xᵢ)
+            </button>
+          </div>
+        </div>
+
+        <!-- Darstellungsoptionen -->
+        <div class="pt-1 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-300">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="toggle-wireframe" checked class="accent-sky-500 w-3.5 h-3.5 rounded cursor-pointer">
+            <span>Kanten &amp; Gitter</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="toggle-dv" class="accent-amber-400 w-3.5 h-3.5 rounded cursor-pointer">
+            <span>Einzelscheibe dV hervorheben</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Kompakte Zahlenwert-Übersicht in der Seitenleiste -->
+      <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5 space-y-2 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-semibold uppercase tracking-wider text-slate-400">Aktuelle Messwerte</span>
+          <span id="dx-info" class="font-mono-math text-slate-400">Δx = 0.500</span>
+        </div>
+        <div class="flex justify-between items-center pt-1 border-t border-slate-800/80">
+          <span id="active-val-label" class="text-slate-300">Produktsumme Vₙ:</span>
+          <span id="active-val-num" class="font-mono-math font-bold text-purple-300 text-sm">20.412</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span id="exact-val-label" class="text-slate-300">Exaktes Integral V:</span>
+          <span id="exact-val-num" class="font-mono-math font-bold text-emerald-400 text-sm">20.580</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">Abweichung:</span>
+          <span id="stat-error" class="font-mono-math font-semibold text-amber-400">0.82 %</span>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+
+  <script>
+    /**
+     * Interaktive 3D-Visualisierung:
+     * - Freie Funktionseingabe y = f(x) mit mathematischem Parser
+     * - Schieberegler 1: Übergang von 2D auf 3D (Drehwinkel φ von 0° bis 360° um die x-Achse)
+     * - Schieberegler 2: Übergang von Produktsumme zu Integral (Zerlegung n -> ∞)
+     */
+
+    const state = {
+      funcExpr: '1.4 + 0.45*sin(1.4*x)',
+      compiledFn: (x) => 1.4 + 0.45 * Math.sin(1.4 * x),
+      a: 0.5,
+      b: 4.5,
+      // Schieberegler 1: Drehwinkel φ in Grad (0° = reine 2D-Fläche in der x-y-Ebene, 360° = voller Rotationskörper)
+      angleDeg: 360,
+      // Schieberegler 2: Zerlegungsfeinheit n (3..120 = Produktsumme, 121 = exaktes Integral n -> ∞)
+      n: 8,
+      isExactLimit: false,
+      method: 'mid',
+      showWireframe: true,
+      highlightDv: false,
+      // Animationszustände
+      animating2D3D: false,
+      animatingIntegral: false,
+      integralProgress: 0
+    };
+
+    /**
+     * Parst einen mathematischen Funktionsterm f(x) sicher in eine JS-Funktion.
+     * Unterstützt: +, -, *, /, ^, Klammern, implizite Multiplikation (z.B. 2x, 3sin(x)),
+     * Konstanten (pi, e) und Funktionen (sin, cos, tan, sqrt, exp, ln, log, abs).
+     */
+    function parseFunctionExpression(rawInput) {
+      const cleaned = rawInput.trim().replace(/,/g, '.');
+      if (!cleaned) {
+        throw new Error('Bitte einen Funktionsterm für f(x) eingeben.');
+      }
+
+      // Nur erlaubte Zeichen zulassen
+      if (!/^[0-9xX+\-*/^().\sA-Za-z]+$/.test(cleaned)) {
+        throw new Error('Ungültige Zeichen im Funktionsterm.');
+      }
+
+      let expr = cleaned.toLowerCase();
+
+      // Implizite Multiplikation auflösen:
+      // 1) Zahl gefolgt von x, Klammer oder Funktionsname: 2x -> 2*x, 2(x+1) -> 2*(x+1), 2sin(x) -> 2*sin(x)
+      expr = expr.replace(/(\d)([x(a-z])/g, '$1*$2');
+      // 2) x gefolgt von Klammer oder Zahl: x(x+1) -> x*(x+1), x2 -> x*2
+      expr = expr.replace(/\bx([(\d])/g, 'x*$1');
+      // 3) Schließende Klammer gefolgt von x, Zahl, Klammer oder Buchstabe: (x+1)(x-1) -> (x+1)*(x-1)
+      expr = expr.replace(/\)([0-9x(a-z])/g, ')*$1');
+
+      // Potenzoperator ^ -> **
+      expr = expr.replace(/\^/g, '**');
+
+      // Bezeichner prüfen & durch Math-Äquivalente ersetzen
+      const allowedTokens = new Set([
+        'x', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan',
+        'sqrt', 'exp', 'ln', 'log', 'abs', 'pi', 'e'
+      ]);
+
+      const tokens = expr.match(/[a-z]+/g) || [];
+      for (const tok of tokens) {
+        if (!allowedTokens.has(tok)) {
+          throw new Error(`Unbekannte Funktion oder Variable: "${tok}"`);
+        }
+      }
+
+      expr = expr
+        .replace(/\bsin\b/g, 'Math.sin')
+        .replace(/\bcos\b/g, 'Math.cos')
+        .replace(/\btan\b/g, 'Math.tan')
+        .replace(/\basin\b/g, 'Math.asin')
+        .replace(/\bacos\b/g, 'Math.acos')
+        .replace(/\batan\b/g, 'Math.atan')
+        .replace(/\bsqrt\b/g, 'Math.sqrt')
+        .replace(/\bexp\b/g, 'Math.exp')
+        .replace(/\bln\b/g, 'Math.log')
+        .replace(/\blog\b/g, 'Math.log10')
+        .replace(/\babs\b/g, 'Math.abs')
+        .replace(/\bpi\b/g, 'Math.PI')
+        .replace(/\be\b/g, 'Math.E');
+
+      let fn;
+      try {
+        fn = new Function('x', `"use strict"; return (${expr});`);
+      } catch (err) {
+        throw new Error('Syntaxfehler im Term f(x). Bitte Klammern und Operatoren prüfen.');
+      }
+
+      // Testauswertung über das aktuelle Intervall [a, b]
+      const testSamples = 25;
+      let hasNegative = false;
+      for (let i = 0; i <= testSamples; i++) {
+        const xTest = state.a + (state.b - state.a) * (i / testSamples);
+        const yVal = fn(xTest);
+        if (typeof yVal !== 'number' || !Number.isFinite(yVal)) {
+          throw new Error(`Definitionslücke oder ungültiger Wert bei x = ${xTest.toFixed(2)}.`);
+        }
+        if (yVal < 0) {
+          hasNegative = true;
+        }
+      }
+
+      return { fn, hasNegative };
+    }
+
+    function applyFunctionInput(exprStr) {
+      const errEl = document.getElementById('func-error');
+      try {
+        const { fn, hasNegative } = parseFunctionExpression(exprStr);
+        state.funcExpr = exprStr.trim();
+        state.compiledFn = fn;
+
+        if (hasNegative) {
+          errEl.textContent = 'Hinweis: f(x) nimmt im Intervall negative Werte an – für Radien wird |f(x)| verwendet.';
+          errEl.className = 'mt-1.5 text-[11px] text-amber-300 bg-amber-950/50 border border-amber-500/30 rounded-lg px-2.5 py-1';
+        } else {
+          errEl.classList.add('hidden');
+        }
+
+        rebuildSceneGeometry();
+        updateMathAndUI();
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.className = 'mt-1.5 text-[11px] text-rose-400 bg-rose-950/50 border border-rose-500/30 rounded-lg px-2.5 py-1';
+      }
+    }
+
+    // --- Three.js Setup ---
+    const canvas = document.getElementById('three-canvas');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x080d1a, 0.028);
+
+    const camera = new THREE.PerspectiveCamera(42, wrapper.clientWidth / wrapper.clientHeight, 0.1, 100);
+    const camPos3D = new THREE.Vector3(3.1, 3.0, 8.2);
+    const camPos2D = new THREE.Vector3(2.5, 0.8, 8.8);
+    camera.position.copy(camPos3D);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(wrapper.clientWidth, wrapper.clientHeight);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(2.5, 0.2, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 3;
+    controls.maxDistance = 22;
+    controls.update();
+
+    // Beleuchtung
+    scene.add(new THREE.AmbientLight(0xe2e8f0, 0.72));
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight1.position.set(5, 8, 8);
+    scene.add(dirLight1);
+    const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.45);
+    dirLight2.position.set(-4, -5, -4);
+    scene.add(dirLight2);
+
+    // 3D-Objektgruppen
+    const axesGroup = new THREE.Group();
+    const solidsGroup = new THREE.Group();
+    const curveGroup = new THREE.Group();
+    const dvGroup = new THREE.Group();
+
+    scene.add(axesGroup, solidsGroup, curveGroup, dvGroup);
+
+    // --- Koordinatensystem aufbauen ---
+    function buildAxes() {
+      axesGroup.clear();
+
+      // Dezentes Bodengitter
+      const grid = new THREE.GridHelper(11, 22, 0x1e293b, 0x111a2e);
+      grid.position.set(2.5, -2.6, 0);
+      axesGroup.add(grid);
+
+      const grayMat = new THREE.LineBasicMaterial({ color: 0x94a3b8 });
+      const xMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+      const coneGeom = new THREE.ConeGeometry(0.07, 0.22, 16);
+
+      // x-Achse (Rotationsachse)
+      axesGroup.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.8, 0, 0), new THREE.Vector3(6.5, 0, 0)]),
+        xMat
+      ));
+      const xArrow = new THREE.Mesh(coneGeom, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      xArrow.position.set(6.55, 0, 0);
+      xArrow.rotation.z = -Math.PI / 2;
+      axesGroup.add(xArrow);
+
+      // Rotationssymbol um die x-Achse bei x = 6.1
+      const rotRing = new THREE.EllipseCurve(0, 0, 0.34, 0.34, 0.3, Math.PI * 1.85, false, 0);
+      const rotPts = rotRing.getPoints(32).map(p => new THREE.Vector3(6.1, p.y, p.x));
+      axesGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(rotPts), xMat));
+
+      // y-Achse
+      axesGroup.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -2.4, 0), new THREE.Vector3(0, 3.0, 0)]),
+        grayMat
+      ));
+      const yArrow = new THREE.Mesh(coneGeom, new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
+      yArrow.position.set(0, 3.05, 0);
+      axesGroup.add(yArrow);
+
+      // z-Achse
+      axesGroup.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -2.6), new THREE.Vector3(0, 0, 2.6)]),
+        grayMat
+      ));
+      const zArrow = new THREE.Mesh(coneGeom, new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
+      zArrow.position.set(0, 0, 2.65);
+      zArrow.rotation.x = Math.PI / 2;
+      axesGroup.add(zArrow);
+    }
+
+    function clearGroup(group) {
+      while (group.children.length > 0) {
+        const obj = group.children[0];
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+          else obj.material.dispose();
+        }
+        group.remove(obj);
+      }
+    }
+
+    function getSliceColor(t) {
+      const c = new THREE.Color();
+      const hue = (0.54 - t * 0.65 + 1.0) % 1.0;
+      c.setHSL(hue, 0.82, 0.56);
+      return c;
+    }
+
+    /**
+     * Erzeugt die 3D-Szene exakt passend zu:
+     * - state.angleDeg (0° = reine 2D-Rechtecke/Fläche in der x-y-Ebene, >0° = rotierte Zylinderscheiben/Sektoren)
+     * - state.n & state.isExactLimit (Produktsumme vs. kontinuierlicher Rotationskörper)
+     */
+    function rebuildSceneGeometry() {
+      clearGroup(solidsGroup);
+      clearGroup(curveGroup);
+      clearGroup(dvGroup);
+
+      const f = (x) => {
+        const val = state.compiledFn(x);
+        return Number.isFinite(val) ? Math.abs(val) : 0;
+      };
+      const a = state.a;
+      const b = state.b;
+      const n = state.n;
+      const dx = (b - a) / n;
+      const phiRad = (state.angleDeg / 180) * Math.PI;
+      const is2D = state.angleDeg <= 0.5;
+      const isFull360 = state.angleDeg >= 359.5;
+
+      // 1. Funktionskurve y = f(x) als gut sichtbare 3D-Röhre (TubeGeometry) in der Ausgangsebene (x-y-Ebene, z = 0)
+      const curvePts = [];
+      const steps = 140;
+      for (let i = 0; i <= steps; i++) {
+        const x = a + (b - a) * (i / steps);
+        const y = Math.min(8, Math.max(0.02, f(x)));
+        // Minimaler z-Versatz (0.015) sorgt dafür, dass der Graph auch im 2D-Modus vor den Flächen liegt
+        curvePts.push(new THREE.Vector3(x, y, 0.015));
+      }
+      const baseSpline = new THREE.CatmullRomCurve3(curvePts);
+      const baseTubeGeom = new THREE.TubeGeometry(baseSpline, 120, 0.036, 12, false);
+      const baseTubeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const baseGlowGeom = new THREE.TubeGeometry(baseSpline, 120, 0.058, 12, false);
+      const baseGlowMat = new THREE.MeshBasicMaterial({
+        color: 0x0ea5e9,
+        transparent: true,
+        opacity: 0.55
+      });
+      curveGroup.add(new THREE.Mesh(baseGlowGeom, baseGlowMat));
+      curveGroup.add(new THREE.Mesh(baseTubeGeom, baseTubeMat));
+
+      // Hilfslinien an den Intervallgrenzen x = a und x = b von der x-Achse bis f(x)
+      [a, b].forEach(xBound => {
+        const yBound = Math.min(8, Math.max(0.02, f(xBound)));
+        const boundPts = [
+          new THREE.Vector3(xBound, 0, 0.015),
+          new THREE.Vector3(xBound, yBound, 0.015)
+        ];
+        curveGroup.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(boundPts),
+          new THREE.LineDashedMaterial({ color: 0x7dd3fc, dashSize: 0.12, gapSize: 0.08 })
+        ));
+      });
+      curveGroup.children.forEach(c => { if (c.computeLineDistances) c.computeLineDistances(); });
+
+      // Wenn 0° < φ < 360°, zeigen wir auch die mitrotierte Vorderkante der Kurve bei Winkel φ als kräftige Röhre!
+      if (!is2D && !isFull360) {
+        const rotatedCurvePts = curvePts.map(p => new THREE.Vector3(
+          p.x,
+          p.y * Math.cos(phiRad),
+          p.y * Math.sin(phiRad)
+        ));
+        const rotSpline = new THREE.CatmullRomCurve3(rotatedCurvePts);
+        const rotTubeGeom = new THREE.TubeGeometry(rotSpline, 120, 0.034, 12, false);
+        const rotTubeMat = new THREE.MeshBasicMaterial({ color: 0xf3e8ff });
+        const rotGlowGeom = new THREE.TubeGeometry(rotSpline, 120, 0.055, 12, false);
+        const rotGlowMat = new THREE.MeshBasicMaterial({
+          color: 0xc084fc,
+          transparent: true,
+          opacity: 0.55
+        });
+        curveGroup.add(new THREE.Mesh(rotGlowGeom, rotGlowMat));
+        curveGroup.add(new THREE.Mesh(rotTubeGeom, rotTubeMat));
+      }
+
+      // Grenzpunkte a und b auf der x-Achse
+      const dotGeom = new THREE.SphereGeometry(0.065, 16, 16);
+      const dotMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const dotA = new THREE.Mesh(dotGeom, dotMat);
+      dotA.position.set(a, 0, 0.015);
+      const dotB = new THREE.Mesh(dotGeom, dotMat);
+      dotB.position.set(b, 0, 0.015);
+      curveGroup.add(dotA, dotB);
+
+      // 2. Entweder diskrete Produktsumme (Rechtecke -> Zylinderscheiben) ODER kontinuierliches Integral (Fläche -> Rotationskörper)
+      if (!state.isExactLimit) {
+        // PRODUKTSUMME (n Rechteckstreifen / Zylinderscheiben)
+        for (let i = 0; i < n; i++) {
+          const xLeft = a + i * dx;
+          let xSample = xLeft + 0.5 * dx;
+          if (state.method === 'left') xSample = xLeft;
+          if (state.method === 'right') xSample = xLeft + dx;
+
+          const r = Math.min(8, Math.max(0.015, f(xSample)));
+          const tColor = n === 1 ? 0.5 : i / (n - 1);
+          const color = getSliceColor(tColor);
+
+          if (is2D) {
+            // REINE 2D-ANSICHT (φ = 0°): Flache Riemann-Rechtecke in der x-y-Ebene!
+            const rectGeom = new THREE.PlaneGeometry(dx * 0.985, r);
+            const rectMat = new THREE.MeshBasicMaterial({
+              color: color,
+              transparent: true,
+              opacity: 0.78,
+              side: THREE.DoubleSide
+            });
+            const rectMesh = new THREE.Mesh(rectGeom, rectMat);
+            rectMesh.position.set(xLeft + dx * 0.5, r * 0.5, 0);
+            solidsGroup.add(rectMesh);
+
+            if (state.showWireframe && n <= 85) {
+              const edges = new THREE.EdgesGeometry(rectGeom);
+              const line = new THREE.LineSegments(
+                edges,
+                new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: Math.max(0.15, 0.75 * (1 - n / 90)) })
+              );
+              line.position.copy(rectMesh.position);
+              solidsGroup.add(line);
+            }
+          } else {
+            // 3D-ROTATION (0° < φ <= 360°): Zylinderscheiben bzw. Zylindersektoren mit Öffnungswinkel φ!
+            // Berechnung der radialen Segmente proportional zum Öffnungswinkel für glatte Rundung
+            const radialSegs = Math.max(6, Math.round((state.angleDeg / 360) * (n <= 20 ? 48 : 32)));
+            // thetaStart = Math.PI sorgt nach rotation.z = -PI/2 dafür, dass der Sektor exakt bei +y (xy-Ebene) startet
+            // und in Richtung +z aufgedreht wird!
+            const cylGeom = new THREE.CylinderGeometry(
+              r, r, dx * 0.992, radialSegs, 1, false,
+              Math.PI, phiRad
+            );
+            const fadeFactor = Math.max(0, Math.min(1, (n - 40) / 80));
+            const cylMat = new THREE.MeshPhongMaterial({
+              color: color,
+              emissive: color.clone().multiplyScalar(0.18),
+              specular: 0x94a3b8,
+              shininess: 50,
+              transparent: true,
+              opacity: 0.78 - fadeFactor * 0.16,
+              side: THREE.DoubleSide
+            });
+            const cylMesh = new THREE.Mesh(cylGeom, cylMat);
+            cylMesh.rotation.z = -Math.PI / 2;
+            cylMesh.position.set(xLeft + dx * 0.5, 0, 0);
+            solidsGroup.add(cylMesh);
+
+            // Schnittflächen (Deckel bei 0° und φ), damit aufgeschnittene Sektoren massiv wirken
+            if (!isFull360 && n <= 75) {
+              addSectorCap(xLeft + dx * 0.5, dx * 0.992, r, 0, color);
+              addSectorCap(xLeft + dx * 0.5, dx * 0.992, r, phiRad, color);
+            }
+
+            if (state.showWireframe && n <= 70) {
+              const edgesGeom = new THREE.EdgesGeometry(cylGeom, 24);
+              const edgeLine = new THREE.LineSegments(
+                edgesGeom,
+                new THREE.LineBasicMaterial({
+                  color: 0xf8fafc,
+                  transparent: true,
+                  opacity: Math.max(0.08, 0.55 * (1 - n / 75))
+                })
+              );
+              edgeLine.rotation.z = -Math.PI / 2;
+              edgeLine.position.copy(cylMesh.position);
+              solidsGroup.add(edgeLine);
+            }
+          }
+        }
+      } else {
+        // EXAKTES INTEGRAL (n -> ∞): Kontinuierliche Fläche (0°) oder glatter Rotationskörper (360°)
+        if (is2D) {
+          // Glatte 2D-Fläche unter der Kurve f(x) in der x-y-Ebene
+          const shape = new THREE.Shape();
+          shape.moveTo(a, 0);
+          for (let i = 0; i <= 120; i++) {
+            const x = a + (b - a) * (i / 120);
+            shape.lineTo(x, Math.max(0.01, f(x)));
+          }
+          shape.lineTo(b, 0);
+          shape.closePath();
+
+          const shapeGeom = new THREE.ShapeGeometry(shape);
+          const shapeMat = new THREE.MeshBasicMaterial({
+            color: 0x10b981,
+            transparent: true,
+            opacity: 0.45,
+            side: THREE.DoubleSide
+          });
+          solidsGroup.add(new THREE.Mesh(shapeGeom, shapeMat));
+        } else {
+          // Glatter Rotationskörper mittels LatheGeometry
+          const lathePts = [];
+          const latheSteps = 120;
+          for (let i = 0; i <= latheSteps; i++) {
+            const x = a + (b - a) * (i / latheSteps);
+            const r = Math.min(8, Math.max(0.005, f(x)));
+            lathePts.push(new THREE.Vector2(r, x));
+          }
+
+          const radialSegs = Math.max(8, Math.round((state.angleDeg / 360) * 64));
+          const latheGeom = new THREE.LatheGeometry(lathePts, radialSegs, Math.PI, phiRad);
+          const latheMat = new THREE.MeshPhongMaterial({
+            color: 0x22d3ee,
+            emissive: 0x0e7490,
+            emissiveIntensity: 0.35,
+            specular: 0xe0f2fe,
+            shininess: 75,
+            transparent: true,
+            opacity: 0.62,
+            side: THREE.DoubleSide
+          });
+          const latheMesh = new THREE.Mesh(latheGeom, latheMat);
+          latheMesh.rotation.z = -Math.PI / 2;
+          solidsGroup.add(latheMesh);
+
+          // Schnittflächen bei 0° und φ, falls Rotationskörper noch nicht geschlossen ist
+          if (!isFull360) {
+            addContinuousProfileCap(a, b, f, 0);
+            addContinuousProfileCap(a, b, f, phiRad);
+          }
+
+          // Leuchtende Abschlussringe bei x = a und x = b
+          [a, b].forEach(xEdge => {
+            const rEdge = Math.min(8, Math.max(0.01, f(xEdge)));
+            const ringPts = [];
+            const segs = 64;
+            for (let s = 0; s <= segs; s++) {
+              const ang = (s / segs) * phiRad;
+              ringPts.push(new THREE.Vector3(xEdge, rEdge * Math.cos(ang), rEdge * Math.sin(ang)));
+            }
+            solidsGroup.add(new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints(ringPts),
+              new THREE.LineBasicMaterial({ color: 0x67e8f9 })
+            ));
+          });
+
+          if (state.showWireframe) {
+            const wireMesh = new THREE.Mesh(
+              latheGeom,
+              new THREE.MeshBasicMaterial({ color: 0x7dd3fc, wireframe: true, transparent: true, opacity: 0.14 })
+            );
+            wireMesh.rotation.z = -Math.PI / 2;
+            solidsGroup.add(wireMesh);
+          }
+        }
+      }
+
+      // 3. Optional: Einzelne infinitesimale Scheibe / Rechteck dV hervorheben
+      if (state.highlightDv) {
+        const xMid = (a + b) * 0.5;
+        const rMid = Math.min(8, Math.max(0.02, f(xMid)));
+        const width = Math.max(0.05, (b - a) * 0.025);
+
+        if (is2D) {
+          const dvRect = new THREE.Mesh(
+            new THREE.PlaneGeometry(width, rMid),
+            new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+          );
+          dvRect.position.set(xMid, rMid * 0.5, 0.01);
+          dvGroup.add(dvRect);
+        } else {
+          const dvGeom = new THREE.CylinderGeometry(
+            rMid * 1.008, rMid * 1.008, width,
+            Math.max(8, Math.round((state.angleDeg / 360) * 64)), 1, false,
+            Math.PI, phiRad
+          );
+          const dvMesh = new THREE.Mesh(
+            dvGeom,
+            new THREE.MeshPhongMaterial({
+              color: 0xfbbf24,
+              emissive: 0xd97706,
+              emissiveIntensity: 0.5,
+              transparent: true,
+              opacity: 0.9,
+              side: THREE.DoubleSide
+            })
+          );
+          dvMesh.rotation.z = -Math.PI / 2;
+          dvMesh.position.set(xMid, 0, 0);
+          dvGroup.add(dvMesh);
+        }
+      }
+    }
+
+    // Hilfsfunktion: Schnittfläche eines Zylindersektors bei Winkel angRad
+    function addSectorCap(xCenter, width, radius, angRad, color) {
+      const capGeom = new THREE.PlaneGeometry(width, radius);
+      const capMat = new THREE.MeshPhongMaterial({
+        color: color,
+        emissive: color.clone().multiplyScalar(0.15),
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide
+      });
+      const cap = new THREE.Mesh(capGeom, capMat);
+      // Mittelpunkt des Rechtecks liegt bei Radius/2 in Richtung (cos(ang), sin(ang))
+      cap.position.set(xCenter, (radius * 0.5) * Math.cos(angRad), (radius * 0.5) * Math.sin(angRad));
+      cap.rotation.x = angRad;
+      solidsGroup.add(cap);
+    }
+
+    // Hilfsfunktion: Kontinuierliche Schnittfläche bei Winkel angRad für das exakte Integral
+    function addContinuousProfileCap(a, b, f, angRad) {
+      const shape = new THREE.Shape();
+      shape.moveTo(a, 0);
+      for (let i = 0; i <= 80; i++) {
+        const x = a + (b - a) * (i / 80);
+        shape.lineTo(x, Math.max(0.01, f(x)));
+      }
+      shape.lineTo(b, 0);
+      shape.closePath();
+
+      const capGeom = new THREE.ShapeGeometry(shape);
+      const capMat = new THREE.MeshPhongMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.25,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide
+      });
+      const cap = new THREE.Mesh(capGeom, capMat);
+      cap.rotation.x = angRad;
+      solidsGroup.add(cap);
+    }
+
+    // --- Mathematische Berechnung & Kompakte Live-Anzeige ---
+    function updateMathAndUI() {
+      const f = (x) => {
+        const val = state.compiledFn(x);
+        return Number.isFinite(val) ? Math.abs(val) : 0;
+      };
+      const a = state.a;
+      const b = state.b;
+      const n = state.n;
+      const dx = (b - a) / n;
+      const fraction = state.angleDeg / 360;
+
+      // 1. Produktsumme für Fläche A_n und volles Volumen V_n (360°)
+      let sumArea = 0;
+      let sumVol360 = 0;
+      for (let i = 0; i < n; i++) {
+        const xLeft = a + i * dx;
+        let xSample = xLeft + 0.5 * dx;
+        if (state.method === 'left') xSample = xLeft;
+        if (state.method === 'right') xSample = xLeft + dx;
+        const r = f(xSample);
+        sumArea += r * dx;
+        sumVol360 += Math.PI * r * r * dx;
+      }
+
+      // 2. Exaktes Volumen (360°) & exakte Fläche via Simpson-Integration
+      const simpsonN = 2000;
+      const h = (b - a) / simpsonN;
+      let simpVol = Math.pow(f(a), 2) + Math.pow(f(b), 2);
+      let simpArea = f(a) + f(b);
+      for (let i = 1; i < simpsonN; i++) {
+        const x = a + i * h;
+        const w = (i % 2 === 0 ? 2 : 4);
+        simpVol += w * Math.pow(f(x), 2);
+        simpArea += w * f(x);
+      }
+      const exactVol360 = Math.PI * (h / 3) * simpVol;
+      const exactArea = (h / 3) * simpArea;
+
+      const is2D = state.angleDeg === 0;
+      const isFull360 = state.angleDeg === 360;
+
+      const currentVolBase = state.isExactLimit ? exactVol360 : sumVol360;
+      const currentVolSector = currentVolBase * fraction;
+      const currentArea = state.isExactLimit ? exactArea : sumArea;
+
+      const relError = exactVol360 > 0
+        ? (Math.abs((state.isExactLimit ? exactVol360 : sumVol360) - exactVol360) / exactVol360) * 100
+        : 0;
+
+      // UI-Badges & kompakte Messwerte aktualisieren
+      document.getElementById('badge-angle').textContent = `${state.angleDeg}°`;
+      document.getElementById('badge-n').textContent = state.isExactLimit ? 'n → ∞' : `n = ${n}`;
+      document.getElementById('dx-info').textContent = state.isExactLimit ? 'Δx → dx' : `Δx = ${dx.toFixed(3)}`;
+
+      document.getElementById('stat-error').textContent = state.isExactLimit ? '0.00 % (Exakt)' : `${relError.toFixed(2)} %`;
+      document.getElementById('stat-error').className = state.isExactLimit
+        ? 'font-mono-math font-semibold text-emerald-400'
+        : 'font-mono-math font-semibold text-amber-400';
+
+      const statusDot = document.getElementById('status-dot');
+      const statusBadge = document.getElementById('status-badge');
+      const statusDesc = document.getElementById('status-desc');
+      const activeValLabel = document.getElementById('active-val-label');
+      const activeValNum = document.getElementById('active-val-num');
+      const exactValLabel = document.getElementById('exact-val-label');
+      const exactValNum = document.getElementById('exact-val-num');
+
+      if (is2D) {
+        activeValLabel.textContent = state.isExactLimit ? '2D-Flächenintegral A:' : `2D-Rechtecksumme A_${n}:`;
+        activeValNum.textContent = currentArea.toFixed(3);
+        exactValLabel.textContent = 'Exakte Fläche A:';
+        exactValNum.textContent = exactArea.toFixed(3);
+      } else if (!isFull360) {
+        activeValLabel.textContent = `Teilvolumen (${state.angleDeg}°):`;
+        activeValNum.textContent = currentVolSector.toFixed(3);
+        exactValLabel.textContent = 'Volles Integral V (360°):';
+        exactValNum.textContent = exactVol360.toFixed(3);
+      } else {
+        activeValLabel.textContent = state.isExactLimit ? 'Integralvolumen V:' : `Produktsumme V_${n}:`;
+        activeValNum.textContent = currentVolSector.toFixed(3);
+        exactValLabel.textContent = 'Exaktes Integral V:';
+        exactValNum.textContent = exactVol360.toFixed(3);
+      }
+
+      if (is2D && !state.isExactLimit) {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-purple-400';
+        statusBadge.textContent = `2D-Produktsumme (φ = 0°, n = ${n})`;
+        statusBadge.className = 'text-xs font-bold uppercase tracking-wider text-purple-300';
+        statusDesc.textContent = '2D-Rechteckstreifen in der x-y-Ebene. Ziehe Schieberegler 1 nach rechts, um sie um die x-Achse zu rotieren.';
+      } else if (is2D && state.isExactLimit) {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        statusBadge.textContent = '2D-Flächenintegral (φ = 0°, n → ∞)';
+        statusBadge.className = 'text-xs font-bold uppercase tracking-wider text-emerald-300';
+        statusDesc.textContent = 'Kontinuierliche 2D-Fläche unter f(x). Ziehe Schieberegler 1 auf 360°, um den Rotationskörper zu formen.';
+      } else if (!isFull360 && !state.isExactLimit) {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-purple-400 animate-pulse';
+        statusBadge.textContent = `Rotation 2D → 3D (φ = ${state.angleDeg}°, n = ${n})`;
+        statusBadge.className = 'text-xs font-bold uppercase tracking-wider text-purple-300';
+        statusDesc.textContent = `Aus den Rechteckstreifen entstehen Zylindersektoren mit Öffnungswinkel ${state.angleDeg}°.`;
+      } else if (!isFull360 && state.isExactLimit) {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse';
+        statusBadge.textContent = `Rotationssektor (φ = ${state.angleDeg}°, n → ∞)`;
+        statusBadge.className = 'text-xs font-bold uppercase tracking-wider text-sky-300';
+        statusDesc.textContent = `Kontinuierlicher Rotationssektor bei ${state.angleDeg}°. Bei 360° schließt sich der Rotationskörper.`;
+      } else if (isFull360 && !state.isExactLimit) {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
+        statusBadge.textContent = `3D-Produktsumme (φ = 360°, n = ${n})`;
+        statusBadge.className = 'text-xs font-bold uppercase tracking-wider text-sky-300';
+        statusDesc.textContent = `Volle 360°-Drehung: ${n} Zylinderscheiben. Verfeinere mit Schieberegler 2 auf n → ∞.`;
+      } else {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        statusBadge.textContent = 'Rotationskörper (φ = 360°, n → ∞)';
+        statusBadge.className = 'text-xs font-bold uppercase tracking-wider text-emerald-300';
+        statusDesc.textContent = 'Grenzwert erreicht: Glatter Rotationskörper zum Integral V = π · ∫ [f(x)]² dx.';
+      }
+    }
+
+    // --- 3D-Labels projizieren ---
+    function updateLabels() {
+      const f = (x) => {
+        const val = state.compiledFn(x);
+        return Number.isFinite(val) ? Math.abs(val) : 0;
+      };
+      const midX = (state.a + state.b) * 0.5;
+      const midY = Math.min(8, Math.max(0.25, f(midX)));
+      document.getElementById('label-fx').textContent = `f(x) = ${state.funcExpr}`;
+
+      const items = [
+        { id: 'label-x', pos: new THREE.Vector3(6.75, -0.15, 0) },
+        { id: 'label-y', pos: new THREE.Vector3(-0.2, 3.15, 0) },
+        { id: 'label-z', pos: new THREE.Vector3(0, -0.15, 2.85) },
+        { id: 'label-a', pos: new THREE.Vector3(state.a, -0.28, 0) },
+        { id: 'label-b', pos: new THREE.Vector3(state.b, -0.28, 0) },
+        { id: 'label-fx', pos: new THREE.Vector3(midX, midY + 0.35, 0) }
+      ];
+
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+
+      items.forEach(item => {
+        const el = document.getElementById(item.id);
+        const p = item.pos.clone().project(camera);
+        if (p.z > 1) {
+          el.style.display = 'none';
+        } else {
+          el.style.display = 'block';
+          const x = (p.x * 0.5 + 0.5) * w;
+          const y = (-p.y * 0.5 + 0.5) * h;
+          el.style.left = `${Math.round(x - el.offsetWidth / 2)}px`;
+          el.style.top = `${Math.round(y - el.offsetHeight / 2)}px`;
+        }
+      });
+    }
+
+    // --- Steuerungs-Logik & Event Listener ---
+    const slider2D3D = document.getElementById('slider-2d3d');
+    const sliderIntegral = document.getElementById('slider-integral');
+
+    function setAngle(deg) {
+      state.angleDeg = Math.max(0, Math.min(360, Math.round(deg)));
+      slider2D3D.value = state.angleDeg;
+      rebuildSceneGeometry();
+      updateMathAndUI();
+    }
+
+    function setN(val) {
+      if (val >= 121) {
+        state.n = 120;
+        state.isExactLimit = true;
+        sliderIntegral.value = 121;
+      } else {
+        state.n = Math.max(3, Math.min(120, Math.round(val)));
+        state.isExactLimit = false;
+        sliderIntegral.value = state.n;
+      }
+      rebuildSceneGeometry();
+      updateMathAndUI();
+    }
+
+    slider2D3D.addEventListener('input', (e) => {
+      stop2D3DAnim();
+      setAngle(parseInt(e.target.value, 10));
+    });
+
+    sliderIntegral.addEventListener('input', (e) => {
+      stopIntegralAnim();
+      setN(parseInt(e.target.value, 10));
+    });
+
+    // Play/Pause für Schieberegler 1 (2D -> 3D)
+    function start2D3DAnim() {
+      if (state.angleDeg >= 360) setAngle(0);
+      state.animating2D3D = true;
+      document.getElementById('icon-2d3d').textContent = '⏸';
+      document.getElementById('text-2d3d').textContent = 'Rotation pausieren';
+    }
+    function stop2D3DAnim() {
+      state.animating2D3D = false;
+      document.getElementById('icon-2d3d').textContent = '▶';
+      document.getElementById('text-2d3d').textContent = '2D → 3D Rotation abspielen';
+    }
+
+    document.getElementById('btn-play-2d3d').addEventListener('click', () => {
+      if (state.animating2D3D) stop2D3DAnim();
+      else start2D3DAnim();
+    });
+
+    document.getElementById('btn-toggle-2d3d-snap').addEventListener('click', () => {
+      stop2D3DAnim();
+      setAngle(state.angleDeg > 180 ? 0 : 360);
+    });
+
+    // Play/Pause für Schieberegler 2 (Produktsumme -> Integral)
+    function startIntegralAnim() {
+      if (state.isExactLimit || state.n >= 120) {
+        state.integralProgress = 0;
+        setN(4);
+      } else {
+        state.integralProgress = Math.pow((state.n - 4) / 116, 0.55);
+      }
+      state.animatingIntegral = true;
+      document.getElementById('icon-integral').textContent = '⏸';
+      document.getElementById('text-integral').textContent = 'Verfeinerung pausieren';
+    }
+    function stopIntegralAnim() {
+      state.animatingIntegral = false;
+      document.getElementById('icon-integral').textContent = '▶';
+      document.getElementById('text-integral').textContent = 'Verfeinerung (n → ∞) starten';
+    }
+
+    document.getElementById('btn-play-integral').addEventListener('click', () => {
+      if (state.animatingIntegral) stopIntegralAnim();
+      else startIntegralAnim();
+    });
+
+    document.getElementById('btn-reset-n').addEventListener('click', () => {
+      stopIntegralAnim();
+      setN(6);
+    });
+
+    // Schnell-Presets oben in der Kopfleiste
+    window.applyQuickState = function(mode) {
+      stop2D3DAnim();
+      stopIntegralAnim();
+      if (mode === '2d-sum') {
+        setAngle(0);
+        setN(8);
+        camera.position.copy(camPos2D);
+        controls.target.set((state.a + state.b) * 0.5, 0.7, 0);
+      } else if (mode === '3d-sum') {
+        setAngle(360);
+        setN(8);
+        camera.position.copy(camPos3D);
+        controls.target.set((state.a + state.b) * 0.5, 0.1, 0);
+      } else if (mode === '3d-integral') {
+        setAngle(360);
+        setN(121);
+        camera.position.copy(camPos3D);
+        controls.target.set((state.a + state.b) * 0.5, 0.1, 0);
+      }
+      controls.update();
+    };
+
+    // Kamera-Buttons
+    document.getElementById('btn-cam-2d').addEventListener('click', () => {
+      camera.position.set((state.a + state.b) * 0.5, 0.8, 8.6);
+      controls.target.set((state.a + state.b) * 0.5, 0.7, 0);
+      controls.update();
+    });
+    document.getElementById('btn-cam-3d').addEventListener('click', () => {
+      camera.position.copy(camPos3D);
+      controls.target.set((state.a + state.b) * 0.5, 0.1, 0);
+      controls.update();
+    });
+    document.getElementById('btn-cam-reset').addEventListener('click', () => {
+      camera.position.copy(camPos3D);
+      controls.target.set(2.5, 0.2, 0);
+      controls.update();
+    });
+
+    // Funktionseingabe & Schnellauswahl-Buttons
+    const inputFunc = document.getElementById('input-func');
+    inputFunc.addEventListener('input', (e) => {
+      applyFunctionInput(e.target.value);
+    });
+
+    document.querySelectorAll('.preset-func-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const expr = btn.dataset.expr;
+        inputFunc.value = expr;
+        applyFunctionInput(expr);
+      });
+    });
+
+    // Integrationsgrenzen a und b (Schieberegler & Zahleneingabe synchronisiert)
+    const sliderA = document.getElementById('slider-a');
+    const sliderB = document.getElementById('slider-b');
+    const numA = document.getElementById('num-a');
+    const numB = document.getElementById('num-b');
+
+    function updateBounds(newA, newB) {
+      if (Number.isFinite(newA)) {
+        state.a = Math.min(newA, state.b - 0.2);
+      }
+      if (Number.isFinite(newB)) {
+        state.b = Math.max(newB, state.a + 0.2);
+      }
+      state.a = Math.round(state.a * 100) / 100;
+      state.b = Math.round(state.b * 100) / 100;
+
+      numA.value = state.a;
+      numB.value = state.b;
+      sliderA.value = Math.max(parseFloat(sliderA.min), Math.min(parseFloat(sliderA.max), state.a));
+      sliderB.value = Math.max(parseFloat(sliderB.min), Math.min(parseFloat(sliderB.max), state.b));
+
+      applyFunctionInput(inputFunc.value);
+    }
+
+    sliderA.addEventListener('input', (e) => updateBounds(parseFloat(e.target.value), state.b));
+    sliderB.addEventListener('input', (e) => updateBounds(state.a, parseFloat(e.target.value)));
+    numA.addEventListener('change', (e) => updateBounds(parseFloat(e.target.value), state.b));
+    numB.addEventListener('change', (e) => updateBounds(state.a, parseFloat(e.target.value)));
+
+    document.querySelectorAll('.method-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.method = btn.dataset.method;
+        document.querySelectorAll('.method-btn').forEach(b => {
+          b.className = 'method-btn py-1.5 rounded-lg text-slate-400 hover:text-white transition cursor-pointer';
+        });
+        btn.className = 'method-btn py-1.5 rounded-lg bg-sky-500/20 text-sky-300 font-medium border border-sky-500/40 transition cursor-pointer';
+        rebuildSceneGeometry();
+        updateMathAndUI();
+      });
+    });
+
+    document.getElementById('toggle-wireframe').addEventListener('change', (e) => {
+      state.showWireframe = e.target.checked;
+      rebuildSceneGeometry();
+    });
+
+    document.getElementById('toggle-dv').addEventListener('change', (e) => {
+      state.highlightDv = e.target.checked;
+      rebuildSceneGeometry();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = wrapper.clientWidth / wrapper.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrapper.clientWidth, wrapper.clientHeight);
+    });
+
+    // --- Animationsloop ---
+    let lastTime = performance.now();
+    let lastAnimN = state.n;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      // Animation 1: 2D -> 3D (0° -> 360°)
+      if (state.animating2D3D) {
+        const nextAngle = Math.min(360, state.angleDeg + dt * 95);
+        setAngle(nextAngle);
+        if (nextAngle >= 360) stop2D3DAnim();
+      }
+
+      // Animation 2: Produktsumme -> Integral (n -> ∞)
+      if (state.animatingIntegral) {
+        state.integralProgress += dt * 0.14;
+        if (state.integralProgress >= 1.0) {
+          state.integralProgress = 1.0;
+          setN(121);
+          stopIntegralAnim();
+        } else {
+          const curved = Math.pow(state.integralProgress, 1.85);
+          const targetN = Math.round(4 + curved * 116);
+          if (targetN !== lastAnimN) {
+            lastAnimN = targetN;
+            setN(targetN);
+          }
+        }
+      }
+
+      controls.update();
+      updateLabels();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function() {
+      buildAxes();
+      applyFunctionInput(inputFunc.value);
+      animate(performance.now());
+    };
+  </script>
+</body>
+</html>
